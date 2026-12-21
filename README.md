@@ -15,7 +15,7 @@ Paste this into Terminal. It downloads the latest release, puts it into
 Applications and opens it:
 
 ```sh
-curl -fL -o /tmp/Cleaner-macos.zip https://github.com/danijar2000/cleaner/releases/latest/download/Cleaner-macos.zip && rm -rf /Applications/Cleaner.app && ditto -x -k /tmp/Cleaner-macos.zip /Applications && open /Applications/Cleaner.app
+curl -fL -o /tmp/Cleaner-macos.zip https://github.com/danijar2000/cleaner/releases/latest/download/Cleaner-macos.zip && rm -rf /Applications/Cleaner.app && ditto -x -k /tmp/Cleaner-macos.zip /Applications && xattr -dr com.apple.quarantine /Applications/Cleaner.app && open /Applications/Cleaner.app
 ```
 
 Or download `Cleaner-macos.zip` from the
@@ -34,12 +34,6 @@ check, which takes a paid developer account. To open Cleaner anyway:
    **Security**.
 3. Press **Open Anyway** next to the message about Cleaner, and confirm.
 
-Or do the same in Terminal:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Cleaner.app
-```
-
 ### Full Disk Access
 
 Optional. Cleaner works without it, but macOS then hides some folders from
@@ -49,9 +43,3 @@ the app and switch Cleaner on in the list.
 
 After an update macOS takes Cleaner for a new app. If it asks again, remove
 Cleaner from that list with **−** and add it again.
-
-## Release
-
-Work goes to `develop`. To release, raise `version` in `Cargo.toml` (and
-`Cargo.lock`) and merge `develop` into `main`: GitHub Actions runs the tests,
-builds the app and publishes the release.
