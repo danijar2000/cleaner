@@ -1,14 +1,25 @@
 #!/bin/zsh
 # Builds Cleaner.app into ./dist (and with --install copies it to /Applications).
+# TARGETS="aarch64-apple-darwin x86_64-apple-darwin" builds one universal app
+# for those targets; without it the app is built for this Mac only.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-cargo build --release
+TARGETS=(${=TARGETS:-})
+if (( ${#TARGETS} )); then
+  cargo build --release --locked --target=${^TARGETS}
+else
+  cargo build --release --locked
+fi
 
 APP=dist/Cleaner.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp target/release/cleaner "$APP/Contents/MacOS/Cleaner"
+if (( ${#TARGETS} )); then
+  lipo -create -output "$APP/Contents/MacOS/Cleaner" target/${^TARGETS}/release/cleaner
+else
+  cp target/release/cleaner "$APP/Contents/MacOS/Cleaner"
+fi
 
 # App icon: assets/icon.png (1024px, regenerate with `swift assets/make_icon.swift`) -> .icns
 ICONSET=$(mktemp -d)/AppIcon.iconset
@@ -48,7 +59,7 @@ PLIST
 # `security find-identity -v -p codesigning`).
 IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning \
   | grep -E '"(Apple Development|Developer ID Application|Cleaner Self-Signed)' \
-  | head -1 | awk '{print $2}')}"
+  | head -1 | awk '{print $2}' || true)}"
 if [[ -z "$IDENTITY" ]]; then
   echo "warning: no code-signing certificate found, using ad-hoc signature" >&2
   IDENTITY="-"
