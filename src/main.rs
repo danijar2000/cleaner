@@ -8,6 +8,7 @@ mod updater;
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Stroke};
 use i18n::{t, tf};
 use scanner::{Item, Progress, display_path, human};
+use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -62,6 +63,8 @@ enum State {
 struct TrashState {
     size: Option<u64>,
     busy: bool,
+    /// The size is being computed; a big Trash can take longer than the poll interval.
+    checking: bool,
 }
 
 struct App {
@@ -182,10 +185,15 @@ impl App {
     /// Recomputes the Trash size in the background.
     fn refresh_trash(&mut self) {
         self.trash_checked_at = Instant::now();
+        if std::mem::replace(&mut self.trash.lock().unwrap().checking, true) {
+            return;
+        }
         let trash = self.trash.clone();
         std::thread::spawn(move || {
             let size = scanner::trash_size();
-            trash.lock().unwrap().size = size;
+            let mut s = trash.lock().unwrap();
+            s.size = size;
+            s.checking = false;
         });
     }
 
@@ -230,7 +238,7 @@ impl App {
                 if ui.button(format!("⚙ {}", t("rules"))).clicked() {
                     match rules::ensure_user_rules() {
                         Ok(p) => {
-                            let _ = std::process::Command::new("open").arg("-t").arg(p).spawn();
+                            open(&["-t".as_ref(), p.as_os_str()]);
                         }
                         Err(e) => self.errors = vec![e.to_string()],
                     }
@@ -387,7 +395,7 @@ impl App {
                             .on_hover_text(&full)
                             .on_hover_cursor(egui::CursorIcon::PointingHand);
                         if r.clicked() {
-                            let _ = std::process::Command::new("open").arg("-R").arg(&item.path).spawn();
+                            open(&["-R".as_ref(), item.path.as_os_str()]);
                         }
                     },
                 );
@@ -589,16 +597,21 @@ fn elide_middle(s: &str, max: usize) -> String {
     out
 }
 
+/// Runs `open` and waits for it in the background, so it doesn't stay behind as a zombie process.
+fn open(args: &[&OsStr]) {
+    let mut command = std::process::Command::new("open");
+    command.args(args);
+    std::thread::spawn(move || command.status());
+}
+
 fn open_fda_settings() {
-    let _ = std::process::Command::new("open")
-        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
-        .spawn();
+    open(&["x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles".as_ref()]);
     // When running from a .app bundle, reveal it in Finder so it can be dragged into the list.
     if let Some(bundle) = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.ancestors().find(|a| a.extension().is_some_and(|e| e == "app")).map(|p| p.to_path_buf()))
     {
-        let _ = std::process::Command::new("open").arg("-R").arg(bundle).spawn();
+        open(&["-R".as_ref(), bundle.as_os_str()]);
     }
 }
 
