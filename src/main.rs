@@ -3,6 +3,7 @@ mod cli;
 mod i18n;
 mod rules;
 mod scanner;
+mod updater;
 
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Stroke};
 use i18n::{t, tf};
@@ -44,6 +45,7 @@ fn main() -> eframe::Result {
                 style.spacing.icon_width_inner = 12.0;
                 style.spacing.icon_spacing = 8.0;
             });
+            updater::spawn();
             Ok(Box::new(App::new()))
         }),
     )
@@ -223,6 +225,7 @@ impl App {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.heading(RichText::new("Cleaner").strong());
+            ui.label(RichText::new(env!("CARGO_PKG_VERSION")).small().weak());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(format!("⚙ {}", t("rules"))).clicked() {
                     match rules::ensure_user_rules() {
@@ -476,6 +479,10 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn on_exit(&mut self) {
+        updater::install_on_exit();
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
 
