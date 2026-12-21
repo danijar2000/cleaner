@@ -154,10 +154,20 @@ paths = ["~/.terraform.d/plugin-cache"]
 mode = "self"
 
 # ── IDE ──
+# Never offer the whole ~/Library/Caches/JetBrains/<IDE> folder: it contains
+# LocalHistory (the IDE's local edit history, which can't be recreated).
+# `caches` is left out too: it holds the file system data LocalHistory refers to.
+# Quit the IDE before deleting these; it re-indexes projects on the next start.
 [[location]]
 name = "JetBrains caches"
 category = "ide"
-paths = ["~/Library/Caches/JetBrains/*"]
+paths = [
+  "~/Library/Caches/JetBrains/*/index",
+  "~/Library/Caches/JetBrains/*/vcs-log",
+  "~/Library/Caches/JetBrains/*/compile-server",
+  "~/Library/Caches/JetBrains/*/jcef_cache/Cache",
+  "~/Library/Caches/JetBrains/*/jcef_cache/Code Cache",
+]
 mode = "self"
 
 [[location]]
@@ -202,18 +212,27 @@ category = "apps"
 paths = ["~/Library/Application Support/Spotify/PersistentCache"]
 mode = "self"
 
-[[location]]
-name = "Mail attachments"
-category = "apps"
-paths = ["~/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"]
-mode = "self"
+# Mail Downloads is intentionally not offered: opened attachments may have been edited there.
 
 # ── Generic user folders ──
+# Everything in ~/Library/Caches except JetBrains (see "JetBrains caches" above).
+# There is no exclude option, so the name is ruled out with character classes.
 [[location]]
 name = "App cache"
 category = "caches"
-paths = ["~/Library/Caches", "~/.cache"]
-mode = "children"
+paths = [
+  "~/Library/Caches/[!J]*",
+  "~/Library/Caches/J[!e]*",
+]
+mode = "self"
+
+# ~/.cache is listed tool by tool: some tools and scripts also keep tokens and
+# environments there, so don't offer all of it.
+[[location]]
+name = "App cache"
+category = "caches"
+paths = ["~/.cache/gh", "~/.cache/opencode"]
+mode = "self"
 
 [[location]]
 name = "Logs"

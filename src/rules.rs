@@ -296,6 +296,37 @@ mod tests {
         assert!(errors.is_empty(), "{errors:#?}");
     }
 
+    /// Neither these paths nor any folder containing them may match a built-in location.
+    #[test]
+    fn builtin_rules_never_offer_user_data() {
+        let opts = glob::MatchOptions { require_literal_separator: true, ..Default::default() };
+        let offered = |path: &std::path::Path| {
+            super::builtin().location.iter().filter(|l| l.mode != super::Mode::Files).any(|l| {
+                l.paths.iter().any(|p| {
+                    let mut pattern = super::expand(p);
+                    if l.mode == super::Mode::Children {
+                        pattern.push_str("/*");
+                    }
+                    let pattern = glob::Pattern::new(&pattern).unwrap();
+                    path.ancestors().any(|a| pattern.matches_path_with(a, opts))
+                })
+            })
+        };
+        let h = super::home();
+        for p in [
+            "Library/Caches/JetBrains/IdeaIC2025.2/LocalHistory",
+            "Library/Caches/JetBrains/IdeaIC2025.2/caches",
+            "Library/Containers/com.apple.mail/Data/Library/Mail Downloads",
+            ".cache/some-tool/token",
+        ] {
+            assert!(!offered(&h.join(p)), "{p} is offered");
+        }
+        // The caches around them still are.
+        for p in ["Library/Caches/JetBrains/IdeaIC2025.2/index", "Library/Caches/com.example", "Library/Caches/JNA"] {
+            assert!(offered(&h.join(p)), "{p} is not offered");
+        }
+    }
+
     #[test]
     fn protection() {
         let h = super::home();
