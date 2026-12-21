@@ -1,0 +1,377 @@
+# Cleaner rules.
+#
+# The app reads ~/Library/Application Support/Cleaner/rules.toml and falls back
+# to the built-in copy of this file. The "Rules" button creates the user copy and opens it.
+#
+# Only things that are safe to delete belong here: caches, logs and build artifacts
+# that programs recreate on their own (possibly by downloading them again).
+# The Trash (~/.Trash) is never scanned — it has its own "Empty Trash" button.
+#
+# `~` is the home folder. Paths may contain `*` (glob).
+# `category` is one of: dev, ide, apps, caches, logs, downloads, projects
+# (translated in the UI). Generic `name`s listed in src/i18n.rs are translated too.
+
+# Findings smaller than this (MB) are not shown.
+min_size_mb = 1
+
+# ──────────────────────────────────────────────────────────────────────────
+# [[location]] — known locations.
+#   paths      — list of paths (glob)
+#   mode       — "self":     every matched path is one row
+#                "children": every entry inside the matched folder is its own row
+#                "files":    files with `extensions` directly inside the folder
+#   permanent  — delete permanently instead of moving to the Trash
+# Order matters: put specific rules before generic ones — a path already found
+# by one rule is not repeated by another.
+# ──────────────────────────────────────────────────────────────────────────
+
+# ── Xcode / Apple dev ──
+[[location]]
+name = "Xcode DerivedData"
+category = "dev"
+paths = ["~/Library/Developer/Xcode/DerivedData"]
+mode = "children"
+
+[[location]]
+name = "Xcode DeviceSupport"
+category = "dev"
+paths = [
+  "~/Library/Developer/Xcode/iOS DeviceSupport",
+  "~/Library/Developer/Xcode/watchOS DeviceSupport",
+  "~/Library/Developer/Xcode/tvOS DeviceSupport",
+  "~/Library/Developer/Xcode/visionOS DeviceSupport",
+]
+mode = "children"
+
+[[location]]
+name = "Simulator caches"
+category = "dev"
+paths = ["~/Library/Developer/CoreSimulator/Caches"]
+mode = "self"
+
+[[location]]
+name = "Xcode Previews"
+category = "dev"
+paths = ["~/Library/Developer/Xcode/UserData/Previews"]
+mode = "self"
+
+# ── Rust ──
+[[location]]
+name = "Cargo registry"
+category = "dev"
+paths = ["~/.cargo/registry/cache", "~/.cargo/registry/src", "~/.cargo/git/checkouts"]
+mode = "self"
+
+# ── JS ──
+[[location]]
+name = "npm cache"
+category = "dev"
+paths = ["~/.npm/_cacache", "~/.npm/_npx"]
+mode = "self"
+
+[[location]]
+name = "Yarn cache"
+category = "dev"
+paths = ["~/Library/Caches/Yarn", "~/.yarn/berry/cache"]
+mode = "self"
+
+[[location]]
+name = "pnpm store"
+category = "dev"
+paths = ["~/Library/pnpm/store", "~/.local/share/pnpm/store", "~/.pnpm-store"]
+mode = "self"
+
+[[location]]
+name = "Bun cache"
+category = "dev"
+paths = ["~/.bun/install/cache"]
+mode = "self"
+
+# ── Python ──
+[[location]]
+name = "pip / poetry / uv cache"
+category = "dev"
+paths = ["~/Library/Caches/pip", "~/Library/Caches/pypoetry", "~/.cache/uv", "~/.cache/pip"]
+mode = "self"
+
+# ── Go ──
+[[location]]
+name = "Go build cache"
+category = "dev"
+paths = ["~/Library/Caches/go-build"]
+mode = "self"
+
+# ── JVM / Android ──
+[[location]]
+name = "Gradle caches"
+category = "dev"
+paths = ["~/.gradle/caches", "~/.gradle/wrapper/dists", "~/.gradle/daemon"]
+mode = "self"
+
+[[location]]
+name = "Maven repository"
+category = "dev"
+paths = ["~/.m2/repository"]
+mode = "self"
+
+[[location]]
+name = "Android cache"
+category = "dev"
+paths = ["~/.android/cache"]
+mode = "self"
+
+# ── PHP / Ruby / Dart ──
+[[location]]
+name = "Composer cache"
+category = "dev"
+paths = ["~/Library/Caches/composer", "~/.composer/cache", "~/.cache/composer"]
+mode = "self"
+
+[[location]]
+name = "CocoaPods cache"
+category = "dev"
+paths = ["~/Library/Caches/CocoaPods"]
+mode = "self"
+
+[[location]]
+name = "Dart/Flutter pub cache"
+category = "dev"
+paths = ["~/.pub-cache/hosted"]
+mode = "self"
+
+# ── Homebrew ──
+[[location]]
+name = "Homebrew downloads"
+category = "dev"
+paths = ["~/Library/Caches/Homebrew"]
+mode = "self"
+
+# ── Terraform / OpenTofu ──
+[[location]]
+name = "Terraform plugin cache"
+category = "dev"
+paths = ["~/.terraform.d/plugin-cache"]
+mode = "self"
+
+# ── IDE ──
+[[location]]
+name = "JetBrains caches"
+category = "ide"
+paths = ["~/Library/Caches/JetBrains/*"]
+mode = "self"
+
+[[location]]
+name = "JetBrains logs"
+category = "ide"
+paths = ["~/Library/Logs/JetBrains/*"]
+mode = "self"
+
+[[location]]
+name = "VS Code / Cursor extension cache"
+category = "ide"
+paths = [
+  "~/Library/Application Support/Code/CachedExtensionVSIXs",
+  "~/Library/Application Support/Cursor/CachedExtensionVSIXs",
+]
+mode = "self"
+
+# ── Electron apps and browsers (Slack, VS Code, Discord, Chrome, ...) ──
+[[location]]
+name = "Browser & app cache"
+category = "apps"
+paths = [
+  "~/Library/Application Support/*/Cache",
+  "~/Library/Application Support/*/Code Cache",
+  "~/Library/Application Support/*/GPUCache",
+  "~/Library/Application Support/*/CachedData",
+  "~/Library/Application Support/*/DawnGraphiteCache",
+  "~/Library/Application Support/*/DawnWebGPUCache",
+  "~/Library/Application Support/*/Service Worker/CacheStorage",
+  "~/Library/Application Support/*/*/Service Worker/CacheStorage",
+  "~/Library/Application Support/*/*/Cache",
+  "~/Library/Application Support/*/*/Code Cache",
+  "~/Library/Application Support/*/*/*/Cache",
+  "~/Library/Application Support/*/*/*/Code Cache",
+  "~/Library/Application Support/*/*/*/Service Worker/CacheStorage",
+]
+mode = "self"
+
+[[location]]
+name = "Spotify offline cache"
+category = "apps"
+paths = ["~/Library/Application Support/Spotify/PersistentCache"]
+mode = "self"
+
+[[location]]
+name = "Mail attachments"
+category = "apps"
+paths = ["~/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"]
+mode = "self"
+
+# ── Generic user folders ──
+[[location]]
+name = "App cache"
+category = "caches"
+paths = ["~/Library/Caches", "~/.cache"]
+mode = "children"
+
+[[location]]
+name = "Logs"
+category = "logs"
+paths = ["~/Library/Logs"]
+mode = "children"
+
+[[location]]
+name = "Installers"
+category = "downloads"
+paths = ["~/Downloads"]
+mode = "files"
+extensions = ["dmg", "pkg", "xip", "iso"]
+
+# ──────────────────────────────────────────────────────────────────────────
+# [[artifact]] — heuristic search for build artifacts in projects.
+# Finds a folder named `dir` whose parent folder contains one of `markers`
+# (`*.ext` allowed). A found folder is not scanned any deeper.
+# ──────────────────────────────────────────────────────────────────────────
+
+[project_scan]
+roots = ["~"]
+max_depth = 10
+# Folders with these names are not walked. Hidden folders (starting with a dot)
+# are never walked. Other filesystems (OrbStack/Docker mounts, network shares,
+# disk images) are never entered.
+skip = [
+  "Library", "Applications", "Pictures", "Music", "Movies",
+  "Photos Library.photoslibrary", "node_modules", "go",
+  "OrbStack", "Parallels", "Virtual Machines.localized",
+]
+
+[[artifact]]
+dir = "node_modules"
+markers = ["package.json"]
+name = "node_modules"
+
+[[artifact]]
+dir = "target"
+markers = ["Cargo.toml"]
+name = "Rust target"
+
+[[artifact]]
+dir = ".next"
+markers = ["package.json"]
+name = "Next.js build"
+
+[[artifact]]
+dir = ".nuxt"
+markers = ["package.json"]
+name = "Nuxt build"
+
+[[artifact]]
+dir = ".svelte-kit"
+markers = ["package.json"]
+name = "SvelteKit build"
+
+[[artifact]]
+dir = ".turbo"
+markers = ["package.json"]
+name = "Turborepo cache"
+
+[[artifact]]
+dir = ".parcel-cache"
+markers = ["package.json"]
+name = "Parcel cache"
+
+[[artifact]]
+dir = ".angular"
+markers = ["angular.json"]
+name = "Angular cache"
+
+[[artifact]]
+dir = "build"
+markers = ["build.gradle", "build.gradle.kts"]
+name = "Gradle build"
+
+[[artifact]]
+dir = ".gradle"
+markers = ["settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts"]
+name = "Gradle project cache"
+
+[[artifact]]
+dir = "target"
+markers = ["pom.xml"]
+name = "Maven target"
+
+[[artifact]]
+dir = ".build"
+markers = ["Package.swift"]
+name = "SwiftPM build"
+
+[[artifact]]
+dir = "Pods"
+markers = ["Podfile"]
+name = "CocoaPods Pods"
+
+[[artifact]]
+dir = "DerivedData"
+markers = ["*.xcodeproj", "*.xcworkspace"]
+name = "Xcode DerivedData"
+
+[[artifact]]
+dir = ".venv"
+markers = ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"]
+name = "Python venv"
+
+[[artifact]]
+dir = "venv"
+markers = ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"]
+name = "Python venv"
+
+[[artifact]]
+dir = ".tox"
+markers = ["tox.ini", "pyproject.toml"]
+name = "tox envs"
+
+[[artifact]]
+dir = ".mypy_cache"
+markers = ["*.py", "pyproject.toml"]
+name = "mypy cache"
+
+[[artifact]]
+dir = ".pytest_cache"
+markers = ["*.py", "pyproject.toml", "pytest.ini"]
+name = "pytest cache"
+
+[[artifact]]
+dir = "vendor"
+markers = ["composer.lock"]
+name = "PHP vendor"
+
+[[artifact]]
+dir = "_build"
+markers = ["mix.exs"]
+name = "Elixir build"
+
+[[artifact]]
+dir = "deps"
+markers = ["mix.exs"]
+name = "Elixir deps"
+
+[[artifact]]
+dir = ".dart_tool"
+markers = ["pubspec.yaml"]
+name = "Dart tool"
+
+[[artifact]]
+dir = ".zig-cache"
+markers = ["build.zig"]
+name = "Zig cache"
+
+[[artifact]]
+dir = "zig-out"
+markers = ["build.zig"]
+name = "Zig out"
+
+[[artifact]]
+dir = ".terraform"
+markers = ["*.tf"]
+name = "Terraform providers"
