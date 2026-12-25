@@ -21,6 +21,14 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check that the release can be signed
+        env:
+          KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          [ -n "$KEY" ] && [ -s assets/update-key.pem ] || {
+            echo "::error::no key to sign the release with: run ./update-key.sh and follow what it says"; exit 1; }
+          printf '%s\n' "$KEY" | openssl ec -pubout 2>/dev/null | cmp - assets/update-key.pem || {
+            echo "::error::UPDATE_SIGNING_KEY is not the key of assets/update-key.pem"; exit 1; }
       - name: Read the version and check that it is new
         id: version
         env:
@@ -77,8 +85,12 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           TAG: v${{ needs.version.outputs.version }}
         run: |
           sha256sum -c Cleaner-macos.zip.sha256
-          gh release create "$TAG" Cleaner-macos.zip Cleaner-macos.zip.sha256 \
+          (umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.pem")
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/key.pem" -out Cleaner-macos.zip.sig Cleaner-macos.zip
+          rm "$RUNNER_TEMP/key.pem"
+          gh release create "$TAG" Cleaner-macos.zip Cleaner-macos.zip.sha256 Cleaner-macos.zip.sig \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes

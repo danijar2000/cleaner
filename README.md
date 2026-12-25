@@ -5,6 +5,12 @@ that programs create again when they need them, shows how much each takes, and
 deletes the ones you choose. Nothing is deleted until you confirm, and by
 default it goes to the Trash.
 
+If Docker or OrbStack is running, unused images and the build cache are offered
+too. These are deleted permanently. Unused volumes with a name are listed last,
+with a warning: they can hold data. Containers and volumes that a container uses
+are never touched. **Select all** leaves out volumes, images with a name and disk
+images in Downloads: tick the ones you don't need yourself.
+
 <p align="center"><img src="docs/screenshot.png" width="700" alt="Cleaner: a list of found caches with their sizes, and a Delete button"></p>
 
 Needs macOS 12 or newer, Apple silicon or Intel.
@@ -39,7 +45,8 @@ check, which takes a paid developer account. To open Cleaner anyway:
 Optional. Cleaner works without it, but macOS then hides some folders from
 it: the caches of Safari and other Apple apps, the data of some other apps,
 and the size of the Trash. To see them too, press **Grant Full Disk Access** in
-the app and switch Cleaner on in the list.
+the app, open **Full Disk Access** in the settings, drag Cleaner there from the
+Finder window that opens, and switch it on.
 
-After an update macOS takes Cleaner for a new app. If it asks again, remove
-Cleaner from that list with **−** and add it again.
+After an update macOS takes Cleaner for a new app. If it asks again, do the same
+once more: the old record is removed from the list by itself.

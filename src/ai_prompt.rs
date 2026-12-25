@@ -14,12 +14,13 @@ const TEMPLATE: &str = r#"You are helping maintain the cleanup rules of "Cleaner
     "{EXE}" rules explain PATH [--file F]  which rule offers PATH, or why not
     "{EXE}" rules builtin                  the rules shipped with the current app version
     "{EXE}" rules reset                    back up the rules file and restore the built-in rules
+    "{EXE}" rules merged                   note that the file was compared with the built-in rules
 
 ## Goal
 Improve the rules for the apps and tools that are actually installed and used on this Mac:
 1. Missing: find caches, logs and build artifacts that the current rules do NOT offer, but that are safe to delete because they are recreated automatically (possibly by downloading again).
 2. Dangerous: find anything the current rules DO offer that is not safe to delete (user data, settings, databases, credentials, unsynced work, anything expensive or impossible to recreate) and fix or remove those rules.
-3. Outdated: compare with `rules builtin` and bring over useful new rules from the current app version.
+3. Outdated: compare with `rules builtin` and bring over new rules and corrections from the current app version. When that is done, run `rules merged`.
 
 ## How to work
 1. Read the rules file. Run `rules check` and `rules test` and note what is offered today.
@@ -32,6 +33,7 @@ Improve the rules for the apps and tools that are actually installed and used on
 ## Rules you must follow
 - Never delete, move or modify any file other than the rules file and its backup. Do not clean anything yourself: only the app deletes, and only after I confirm.
 - Never offer documents, photos, mail, messages, keychains, browser profiles/history/cookies/passwords, app databases, iCloud or cloud-storage folders, VM or container disks (Docker, OrbStack, Parallels, UTM), iOS backups, simulator devices, Xcode archives, or anything in the protected list printed by `rules check`. The app blocks protected folders anyway, but do not rely on that.
+- Docker is handled by the [docker] section alone (unused images, the build cache, and unused volumes, which the app marks as possibly holding data and never selects by itself); do not run docker commands that remove anything.
 - An app's cache folder is usually safe to delete; its Application Support folder usually is NOT — only specific cache subfolders inside it are.
 - Build artifacts inside projects must be tied to a marker file next to them (e.g. node_modules next to package.json).
 - Do not read the contents of personal files; folder names and sizes are enough.

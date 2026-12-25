@@ -4,7 +4,9 @@
 //! running program (Full Disk Access) against the file it was started from.
 //!
 //! Only github.com pages and release downloads are used, not the API, so its hourly limit never bites.
-//! The work is done by tools every Mac has: curl, shasum, ditto, codesign, plutil. What curl downloads
+//! A release is only trusted with a signature made by the key of this project, which is not on GitHub's
+//! pages: whoever can publish a release there still can't get it installed.
+//! The work is done by tools every Mac has: curl, shasum, openssl, ditto, codesign, plutil. What curl downloads
 //! is not marked as quarantined, so the new version opens without the Gatekeeper warning.
 
 use std::path::{Path, PathBuf};
@@ -14,8 +16,10 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 const RELEASES: &str = "https://github.com/danijar2000/cleaner/releases";
-/// Made by .github/workflows/release.yml, together with `<name>.sha256`.
+/// Made by .github/workflows/release.yml, together with `<name>.sha256` and `<name>.sig`.
 const ARCHIVE: &str = "Cleaner-macos.zip";
+/// The public half of the key that signs releases, made by update-key.sh. Empty until then: no updates.
+const KEY: &str = include_str!("../assets/update-key.pem");
 const APP: &str = "Cleaner.app";
 const BUNDLE_ID: &str = "local.cleaner";
 /// Folder next to the app where the new version waits. On the same disk, so the swap is two renames.
@@ -34,6 +38,9 @@ type Result<T> = std::result::Result<T, String>;
 /// Checks for a new version now and then until the app is closed. Does nothing for a build that is not
 /// an installed app: one run by cargo, or lying in the project's dist folder.
 pub fn spawn() {
+    if KEY.trim().is_empty() {
+        return;
+    }
     let Some(app) = std::env::current_exe().ok().and_then(|exe| installed_app(&exe)) else { return };
     std::thread::spawn(move || {
         std::thread::sleep(FIRST_CHECK);
@@ -163,7 +170,19 @@ fn download(version: &str) -> Result<PathBuf> {
             return Err(e);
         }
     }
+    let signature = format!("{ARCHIVE}.sig");
+    fetch(&signature, &[])?;
+    signed(&archive, &folder.join(signature), KEY)?;
     Ok(archive)
+}
+
+/// An error unless `signature` was made for `file` by the owner of `key`.
+fn signed(file: &Path, signature: &Path, key: &str) -> Result<()> {
+    let key_file = signature.with_extension("pem");
+    std::fs::write(&key_file, key).map_err(|e| format!("{}: {e}", key_file.display()))?;
+    let mut openssl = Command::new("/usr/bin/openssl");
+    openssl.args(["dgst", "-sha256", "-verify"]).arg(&key_file).arg("-signature").arg(signature).arg(file);
+    run(&mut openssl).map(|_| ()).map_err(|e| format!("the signature is wrong: {e}"))
 }
 
 /// The new app must be what it says, whole, signed as the current one is, and start on this Mac.
@@ -283,6 +302,7 @@ mod tests {
         let workflow = include_str!("../.github/workflows/release.yml");
         assert!(workflow.contains(&format!("--keepParent {APP} {ARCHIVE}")));
         assert!(workflow.contains(&format!("> {ARCHIVE}.sha256")));
+        assert!(workflow.contains(&format!("-out {ARCHIVE}.sig {ARCHIVE}")));
         assert!(include_str!("../bundle.sh").contains(&format!("<string>{BUNDLE_ID}</string>")));
     }
 
@@ -301,6 +321,24 @@ mod tests {
         let real = "designated => identifier \"local.cleaner\" and anchor apple generic\n";
         assert_eq!(requirement(real), Some("identifier \"local.cleaner\" and anchor apple generic"));
         assert_eq!(requirement("# designated => cdhash H\"64c4\" or cdhash H\"09d4\"\n"), None);
+    }
+
+    #[test]
+    fn only_the_right_key_signs() {
+        let dir = temp("sign");
+        let openssl = |args: &[&str]| run(Command::new("/usr/bin/openssl").args(args).current_dir(&dir)).unwrap();
+        for name in ["ours", "other"] {
+            openssl(&["ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", name]);
+        }
+        std::fs::write(dir.join("file"), "one").unwrap();
+        openssl(&["dgst", "-sha256", "-sign", "ours", "-out", "file.sig", "file"]);
+        let check = |key: &str| signed(&dir.join("file"), &dir.join("file.sig"), key);
+        let (ours, other) = (openssl(&["ec", "-in", "ours", "-pubout"]), openssl(&["ec", "-in", "other", "-pubout"]));
+        assert_eq!(check(&ours), Ok(()));
+        assert!(check(&other).is_err() && check("").is_err());
+        std::fs::write(dir.join("file"), "two").unwrap();
+        assert!(check(&ours).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

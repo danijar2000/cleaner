@@ -21,6 +21,8 @@ min_size_mb = 1
 #                "children": every entry inside the matched folder is its own row
 #                "files":    files with `extensions` directly inside the folder
 #   permanent  — delete permanently instead of moving to the Trash
+#   current    — a link to the version in use: only versions older than it are offered,
+#                and nothing if the link is missing or leads somewhere else
 # Order matters: put specific rules before generic ones — a path already found
 # by one rule is not repeated by another.
 # ──────────────────────────────────────────────────────────────────────────
@@ -78,8 +80,14 @@ mode = "self"
 [[location]]
 name = "pnpm store"
 category = "dev"
-paths = ["~/Library/pnpm/store", "~/.local/share/pnpm/store", "~/.pnpm-store"]
+paths = ["~/Library/pnpm/store", "~/.local/share/pnpm/store"]
 mode = "self"
+
+[[location]]
+name = "pnpm store"
+category = "dev"
+paths = ["~/.pnpm-store"]
+mode = "children"
 
 [[location]]
 name = "Bun cache"
@@ -91,8 +99,16 @@ mode = "self"
 [[location]]
 name = "pip / poetry / uv cache"
 category = "dev"
-paths = ["~/Library/Caches/pip", "~/Library/Caches/pypoetry", "~/.cache/uv", "~/.cache/pip"]
+paths = ["~/Library/Caches/pip", "~/Library/Caches/pypoetry/cache", "~/Library/Caches/pypoetry/artifacts", "~/.cache/uv", "~/.cache/pip"]
 mode = "self"
+
+# Claude Code keeps the versions it was updated from. The one its command points to stays.
+[[location]]
+name = "Old Claude Code versions"
+category = "dev"
+paths = ["~/.local/share/claude/versions"]
+mode = "children"
+current = "~/.local/bin/claude"
 
 # ── Go ──
 [[location]]
@@ -108,6 +124,7 @@ category = "dev"
 paths = ["~/.gradle/caches", "~/.gradle/wrapper/dists", "~/.gradle/daemon"]
 mode = "self"
 
+# Not offered at all if something in it was installed from this Mac: it may exist nowhere else.
 [[location]]
 name = "Maven repository"
 category = "dev"
@@ -167,6 +184,9 @@ paths = [
   "~/Library/Caches/JetBrains/*/compile-server",
   "~/Library/Caches/JetBrains/*/jcef_cache/Cache",
   "~/Library/Caches/JetBrains/*/jcef_cache/Code Cache",
+  "~/Library/Caches/Google/AndroidStudio*/index",
+  "~/Library/Caches/Google/AndroidStudio*/vcs-log",
+  "~/Library/Caches/Google/AndroidStudio*/compile-server",
 ]
 mode = "self"
 
@@ -216,13 +236,18 @@ mode = "self"
 
 # ── Generic user folders ──
 # Everything in ~/Library/Caches except JetBrains (see "JetBrains caches" above).
-# There is no exclude option, so the name is ruled out with character classes.
+# There is no exclude option, so the name is ruled out with character classes. The app itself
+# leaves out folders with LocalHistory inside (Google, if Android Studio is there), files that
+# rclone has not uploaded yet, and databases of Deno.
 [[location]]
 name = "App cache"
 category = "caches"
 paths = [
-  "~/Library/Caches/[!J]*",
+  "~/Library/Caches/Google/[!A]*",
+  "~/Library/Caches/[!JG]*",
   "~/Library/Caches/J[!e]*",
+  "~/Library/Caches/G[!o]*",
+  "~/Library/Caches/Go[!o]*",
 ]
 mode = "self"
 
@@ -240,6 +265,7 @@ category = "logs"
 paths = ["~/Library/Logs"]
 mode = "children"
 
+# "Select all" leaves these out: a disk image may be the only copy of something.
 [[location]]
 name = "Installers"
 category = "downloads"
@@ -248,9 +274,25 @@ mode = "files"
 extensions = ["dmg", "pkg", "xip", "iso"]
 
 # ──────────────────────────────────────────────────────────────────────────
+# [docker] — OrbStack, Docker Desktop and others, if running on this Mac.
+#   unused_images — images that no container uses, not even a stopped one.
+#                   Images built on this Mac have to be built again, others are downloaded.
+#   build_cache   — layers kept to make the next `docker build` faster
+#   unused_volumes — volumes with a name that no container uses. They can hold data, so
+#                    "select all" leaves them out. Those without a name are not offered.
+# They don't go to the Trash. Containers are never offered.
+# ──────────────────────────────────────────────────────────────────────────
+
+[docker]
+unused_images = true
+build_cache = true
+unused_volumes = true
+
+# ──────────────────────────────────────────────────────────────────────────
 # [[artifact]] — heuristic search for build artifacts in projects.
 # Finds a folder named `dir` whose parent folder contains one of `markers`
 # (`*.ext` allowed). A found folder is not scanned any deeper.
+# With `only`, just these folders inside `dir` are offered.
 # ──────────────────────────────────────────────────────────────────────────
 
 [project_scan]
@@ -393,4 +435,6 @@ name = "Zig out"
 [[artifact]]
 dir = ".terraform"
 markers = ["*.tf"]
+# Next to them are the name of the chosen workspace and the settings of the backend.
+only = ["providers", "modules"]
 name = "Terraform providers"

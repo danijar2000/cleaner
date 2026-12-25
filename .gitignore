@@ -1,2 +1,4 @@
 /target
 /dist
+# The private key that signs releases (see update-key.sh). This repository is public: never commit it.
+/.cleaner-update-key.pem

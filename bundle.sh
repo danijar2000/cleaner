@@ -60,11 +60,29 @@ PLIST
 IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning \
   | grep -E '"(Apple Development|Developer ID Application|Cleaner Self-Signed)' \
   | head -1 | awk '{print $2}' || true)}"
+# A self-made certificate isn't trusted by macOS, so it is not among the valid ones (-v).
+# It signs just as well, and keeps the grant.
+if [[ -z "$IDENTITY" ]]; then
+  IDENTITY="$(security find-identity -p codesigning | grep '"Cleaner Self-Signed"' | head -1 | awk '{print $2}' || true)"
+fi
 if [[ -z "$IDENTITY" ]]; then
   echo "warning: no code-signing certificate found, using ad-hoc signature" >&2
   IDENTITY="-"
 fi
-codesign --force --deep --timestamp=none --sign "$IDENTITY" "$APP"
+# The hardened runtime keeps other programs from loading their code into Cleaner and using its
+# access to the disk. Asking Finder to empty the Trash has to be allowed explicitly then.
+ENTITLEMENTS=$(mktemp)
+cat > "$ENTITLEMENTS" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.automation.apple-events</key><true/>
+</dict>
+</plist>
+PLIST
+codesign --force --deep --timestamp=none --options runtime --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP"
+rm -f "$ENTITLEMENTS"
 codesign -d -r- "$APP" 2>&1 | grep designated
 
 if [[ "${1:-}" == "--install" ]]; then

@@ -7,6 +7,7 @@
 //!   Cleaner rules test    [--file F]   dry-run scan with the rules: what would be offered (deletes nothing)
 //!   Cleaner rules explain PATH [--file F]  which rule offers PATH, or why it is not offered
 //!   Cleaner rules reset                back up the user rules file and restore the built-in rules
+//!   Cleaner rules merged               note that the user rules were compared with the built-in ones
 //!   Cleaner rules prompt               print the AI instructions prompt
 
 use crate::rules::{self, Mode, Rules};
@@ -25,6 +26,8 @@ Cleaner rules CLI — nothing here ever deletes files.
   rules test    [--file F]      Dry-run scan with the rules and list what would be offered, largest first.
   rules explain PATH [--file F] Show which rule offers PATH, or why it is not offered.
   rules reset                   Back up the user rules file (rules.toml.bak-<time>) and restore the built-in rules.
+  rules merged                  Note that the user rules file has been compared with the built-in rules of this
+                                version: the app stops reminding of it until they change again.
   rules prompt                  Print the AI instructions prompt (same as the AI instructions button).
 
 Without --file the active rules are used: the user rules file if it exists, otherwise the built-in rules.
@@ -62,6 +65,13 @@ fn rules_cmd(args: &[&str]) -> i32 {
         ["test", rest @ ..] => test(rest),
         ["explain", path, rest @ ..] => explain(path, rest),
         ["reset", ..] => reset(),
+        ["merged", ..] => match rules::mark_merged() {
+            Ok(()) => {
+                println!("Noted: your rules are up to date with the built-in rules of this version.");
+                0
+            }
+            Err(e) => fail(&e.to_string()),
+        },
         ["prompt", ..] => {
             print!("{}", crate::ai_prompt::prompt());
             0
@@ -86,6 +96,7 @@ fn load(args: &[&str]) -> Result<(Rules, String), String> {
         return Ok((rules::load_file(&path)?, path.display().to_string()));
     }
     let user = rules::user_rules_path();
+    rules::refresh_user_rules();
     if user.exists() {
         Ok((rules::load_file(&user)?, user.display().to_string()))
     } else {
@@ -105,8 +116,12 @@ fn check(args: &[&str]) -> i32 {
     for i in &issues {
         println!("{} {}", if i.error { "ERROR  " } else { "warning" }, i.text);
     }
-    println!("\nProtected folders (never offered, and no folder containing them):");
+    println!("\nProtected folders (never offered, nor what is directly in them, nor a folder containing them):");
     for p in rules::PROTECTED {
+        println!("  ~/{p}");
+    }
+    println!("\nClosed folders (nothing in them is ever offered):");
+    for p in rules::SEALED {
         println!("  ~/{p}");
     }
     if errors > 0 {
@@ -131,7 +146,7 @@ fn test(args: &[&str]) -> i32 {
     items.sort_by(|a, b| b.size.cmp(&a.size));
     for i in &items {
         println!(
-            "{:>10}  {:<12} {:<34} {}",
+            "{:>10}  {:<14} {:<34} {}",
             human(i.size),
             i18n::category(&i.category),
             i18n::rule_text(&i.name),
@@ -158,13 +173,17 @@ fn explain(path: &str, args: &[&str]) -> i32 {
     if !path.exists() {
         println!("note: path does not exist");
     }
-    if rules::is_protected(&path) {
-        println!("PROTECTED: this folder is (or contains) protected user data and is never offered.");
+    if rules::is_protected(&path) && rules::is_protected_file(&path) {
+        println!("PROTECTED: this is (or contains, or is directly in) protected user data and is never offered.");
+        return 0;
+    }
+    if rules::is_kept(&path) {
+        println!("KEPT: this is (or contains) data that only lies among caches and is never offered.");
         return 0;
     }
 
     let mut found = false;
-    for (n, loc) in rules.location.iter().enumerate() {
+    for (n, loc) in rules.location.iter().enumerate().filter(|(_, l)| l.is_understood()) {
         for pattern in &loc.paths {
             let Ok(matches) = glob::glob(&rules::expand(pattern)) else { continue };
             for m in matches.flatten() {
@@ -179,7 +198,9 @@ fn explain(path: &str, args: &[&str]) -> i32 {
                     }
                     _ => None,
                 };
-                if let Some(item) = item {
+                if let Some(item) = item.as_ref().filter(|i| loc.in_use(i)) {
+                    println!("not offered by location \"{}\": {} is in use or newer", loc.name, display_path(item));
+                } else if let Some(item) = item {
                     println!(
                         "OFFERED by location #{} \"{}\" (category {}, mode {:?}, pattern \"{}\") as item {}",
                         n + 1,
@@ -198,8 +219,10 @@ fn explain(path: &str, args: &[&str]) -> i32 {
         let (Some(name), Some(parent)) = (ancestor.file_name(), ancestor.parent()) else { continue };
         let name = name.to_string_lossy();
         let siblings = sibling_names(parent);
-        for a in rules.artifact.iter().filter(|a| a.dir == name) {
-            if a.matches(&siblings) {
+        for a in rules.artifact.iter().filter(|a| a.dir == name && a.is_understood()) {
+            if !a.offered(ancestor).iter().any(|o| path.starts_with(o)) {
+                println!("not offered by artifact \"{}\": only {:?} inside {}", a.name, a.only, display_path(ancestor));
+            } else if a.matches(&siblings) {
                 println!("OFFERED by artifact \"{}\" (dir \"{}\", markers {:?}) as item {}", a.name, a.dir, a.markers, display_path(ancestor));
                 found = true;
             } else {
