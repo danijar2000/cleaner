@@ -11,7 +11,7 @@ with a warning: they can hold data. Containers and volumes that a container uses
 are never touched. **Select all** leaves out volumes, images with a name and disk
 images in Downloads: tick the ones you don't need yourself.
 
-<p align="center"><img src="docs/screenshot.png" width="700" alt="Cleaner: a list of found caches with their sizes, and a Delete button"></p>
+<p align="center"><img src="docs/screenshot.png" width="700" alt="Cleaner: a list of found caches with their sizes, a Delete button, and what takes up the disk"></p>
 
 Needs macOS 12 or newer, Apple silicon or Intel.
 
